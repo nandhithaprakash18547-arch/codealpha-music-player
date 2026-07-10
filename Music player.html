@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aurora Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#0a0714;
+    --bg-violet:#1a1030;
+    --glass: rgba(255,255,255,0.055);
+    --glass-strong: rgba(255,255,255,0.09);
+    --glass-border: rgba(255,255,255,0.14);
+    --cyan:#4fd8e6;
+    --pink:#ff5fa2;
+    --violet:#8a6bff;
+    --text:#f3eefc;
+    --muted:#a79cc4;
+    --muted-dim:#6f6590;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    font-family:'Inter', sans-serif;
+    color:var(--text);
+    background:var(--bg-deep);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  /* ---------- Aurora background blobs ---------- */
+  .aurora{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    overflow:hidden;
+    pointer-events:none;
+  }
+  .aurora span{
+    position:absolute;
+    width:46vw; height:46vw;
+    border-radius:50%;
+    filter:blur(80px);
+    opacity:0.35;
+    animation:float 22s ease-in-out infinite;
+  }
+  .aurora span.a1{ background:var(--violet); top:-15%; left:-10%; animation-duration:26s; }
+  .aurora span.a2{ background:var(--pink); bottom:-20%; right:-10%; animation-duration:20s; animation-delay:-6s; }
+  .aurora span.a3{ background:var(--cyan); top:35%; right:20%; width:32vw; height:32vw; animation-duration:30s; animation-delay:-12s; }
+  @keyframes float{
+    0%,100%{ transform:translate(0,0) scale(1); }
+    50%{ transform:translate(6%, 8%) scale(1.1); }
+  }
+
+  .app{ position:relative; z-index:1; width:100%; max-width:420px; }
+
+  .eyebrow{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:11px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--cyan);
+    text-align:center;
+    margin:0 0 8px;
+  }
+  h1.app-title{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:26px;
+    text-align:center;
+    margin:0 0 22px;
+    background:linear-gradient(90deg, var(--cyan), var(--pink));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+
+  /* ---------- Player card ---------- */
+  .player{
+    background:var(--glass);
+    border:1px solid var(--glass-border);
+    backdrop-filter:blur(22px);
+    border-radius:26px;
+    padding:26px 24px 22px;
+    box-shadow:0 30px 70px -25px rgba(0,0,0,0.7);
+  }
+
+  /* ---------- Disc + visualizer ---------- */
+  .stage{
+    position:relative;
+    width:220px;
+    height:220px;
+    margin:0 auto 22px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .viz{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .viz .bar{
+    position:absolute;
+    width:3px;
+    border-radius:3px;
+    background:linear-gradient(180deg, var(--cyan), var(--pink));
+    bottom:50%;
+    transform-origin:bottom center;
+    opacity:0.85;
+    height:18px;
+    transition:height .12s ease;
+  }
+  .disc{
+    width:150px; height:150px;
+    border-radius:50%;
+    position:relative;
+    background:conic-gradient(from 0deg, var(--track-a, #6b4fe0), var(--track-b, #ff5fa2), var(--track-a, #6b4fe0));
+    box-shadow:0 0 0 6px rgba(255,255,255,0.06), 0 20px 40px -12px rgba(0,0,0,0.6);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    animation:spin 9s linear infinite;
+    animation-play-state:paused;
+  }
+  .disc.spinning{ animation-play-state:running; }
+  .disc::before{
+    content:"";
+    position:absolute;
+    inset:14px;
+    border-radius:50%;
+    background:repeating-radial-gradient(circle, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 1px, transparent 1px, transparent 6px);
+    opacity:0.5;
+  }
+  .disc .label{
+    width:52px; height:52px;
+    border-radius:50%;
+    background:var(--bg-deep);
+    border:3px solid rgba(255,255,255,0.15);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:15px;
+    color:var(--text);
+    z-index:2;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* ---------- Track info ---------- */
+  .track-info{
+    text-align:center;
+    margin-bottom:18px;
+  }
+  .track-info .title{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:19px;
+    margin:0 0 3px;
+  }
+  .track-info .artist{
+    font-size:13px;
+    color:var(--muted);
+    margin:0;
+  }
+  .track-info .status{
+    font-size:11px;
+    color:var(--pink);
+    margin:6px 0 0;
+    min-height:14px;
+  }
+
+  /* ---------- Progress ---------- */
+  .progress-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:16px;
+  }
+  .time{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:11px;
+    color:var(--muted-dim);
+    width:34px;
+    text-align:center;
+    flex-shrink:0;
+  }
+  input[type="range"]{
+    -webkit-appearance:none;
+    appearance:none;
+    width:100%;
+    height:4px;
+    border-radius:4px;
+    background:linear-gradient(90deg, var(--cyan) var(--fill, 0%), rgba(255,255,255,0.14) var(--fill, 0%));
+    outline:none;
+    cursor:pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:13px; height:13px;
+    border-radius:50%;
+    background:var(--text);
+    box-shadow:0 0 0 4px rgba(79,216,230,0.25);
+    cursor:pointer;
+    margin-top:0;
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:13px; height:13px;
+    border:none;
+    border-radius:50%;
+    background:var(--text);
+    box-shadow:0 0 0 4px rgba(79,216,230,0.25);
+    cursor:pointer;
+  }
+
+  /* ---------- Controls ---------- */
+  .controls{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:18px;
+    margin-bottom:18px;
+  }
+  .ctrl-btn{
+    background:none;
+    border:none;
+    color:var(--text);
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:transform .15s ease, color .2s ease;
+  }
+  .ctrl-btn:hover{ color:var(--cyan); transform:scale(1.08); }
+  .ctrl-btn:active{ transform:scale(0.92); }
+  .ctrl-btn.small{ width:34px; height:34px; color:var(--muted); }
+  .ctrl-btn.small.active{ color:var(--pink); }
+  .ctrl-btn.play{
+    width:56px; height:56px;
+    border-radius:50%;
+    background:linear-gradient(135deg, var(--cyan), var(--pink));
+    color:var(--bg-deep);
+    box-shadow:0 10px 26px -8px rgba(255,95,162,0.55);
+  }
+  .ctrl-btn.play:hover{ transform:scale(1.05); color:var(--bg-deep); }
+  .ctrl-btn.nav{ width:40px; height:40px; }
+
+  /* ---------- Volume ---------- */
+  .volume-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .volume-row .ctrl-btn{ width:24px; height:24px; color:var(--muted); flex-shrink:0; }
+
+  /* ---------- Playlist toggle ---------- */
+  .playlist-toggle{
+    width:100%;
+    background:var(--glass-strong);
+    border:1px solid var(--glass-border);
+    color:var(--muted);
+    font-family:'Inter', sans-serif;
+    font-size:12.5px;
+    font-weight:500;
+    padding:10px 14px;
+    border-radius:12px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-top:14px;
+    transition:color .2s ease, background .2s ease;
+  }
+  .playlist-toggle:hover{ color:var(--text); background:rgba(255,255,255,0.1); }
+  .playlist-toggle .chev{ transition:transform .25s ease; }
+  .playlist-toggle.open .chev{ transform:rotate(180deg); }
+
+  .playlist{
+    max-height:0;
+    overflow:hidden;
+    transition:max-height .35s ease;
+  }
+  .playlist.open{ max-height:320px; overflow-y:auto; }
+  .playlist ul{ list-style:none; margin:10px 0 0; padding:0; }
+  .playlist li{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:10px 10px;
+    border-radius:10px;
+    cursor:pointer;
+    transition:background .2s ease;
+  }
+  .playlist li:hover{ background:rgba(255,255,255,0.06); }
+  .playlist li.active{ background:rgba(255,95,162,0.12); }
+  .playlist li .mini-disc{
+    width:34px; height:34px;
+    border-radius:50%;
+    flex-shrink:0;
+    background:conic-gradient(from 0deg, var(--ta), var(--tb), var(--ta));
+  }
+  .playlist li .meta{ flex:1; min-width:0; }
+  .playlist li .meta .t{
+    font-size:13px; font-weight:500;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .playlist li .meta .a{ font-size:11px; color:var(--muted-dim); }
+  .playlist li .eq{
+    display:flex; align-items:flex-end; gap:2px; height:14px; width:14px; flex-shrink:0;
+  }
+  .playlist li .eq span{
+    width:2.5px; background:var(--pink); border-radius:2px; height:4px;
+    animation:eqbar 0.9s ease-in-out infinite;
+  }
+  .playlist li:not(.active) .eq{ visibility:hidden; }
+  @keyframes eqbar{
+    0%,100%{ height:4px; } 50%{ height:14px; }
+  }
+  .playlist li .dur{ font-family:'Space Grotesk', sans-serif; font-size:11px; color:var(--muted-dim); }
+
+  @media (max-width:380px){
+    .player{ padding:20px 16px 18px; }
+    .stage{ width:190px; height:190px; }
+    .disc{ width:130px; height:130px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="aurora"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+
+<div class="app">
+  <p class="eyebrow">Task 4</p>
+  <h1 class="app-title">Aurora Player</h1>
+
+  <div class="player">
+    <div class="stage">
+      <div class="viz" id="viz"></div>
+      <div class="disc" id="disc"><div class="label" id="discLabel">AP</div></div>
+    </div>
+
+    <div class="track-info">
+      <p class="title" id="trackTitle">Loading…</p>
+      <p class="artist" id="trackArtist">—</p>
+      <p class="status" id="status"></p>
+    </div>
+
+    <div class="progress-row">
+      <span class="time" id="curTime">0:00</span>
+      <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
+      <span class="time" id="durTime">0:00</span>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl-btn small" id="shuffleBtn" title="Shuffle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+      </button>
+      <button class="ctrl-btn nav" id="prevBtn" title="Previous">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM9.5 12l9-6v12z"/></svg>
+      </button>
+      <button class="ctrl-btn play" id="playBtn" title="Play/Pause">
+        <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="ctrl-btn nav" id="nextBtn" title="Next">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM14.5 12l-9 6V6z"/></svg>
+      </button>
+      <button class="ctrl-btn small" id="repeatBtn" title="Repeat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+      </button>
+    </div>
+
+    <div class="volume-row">
+      <button class="ctrl-btn" id="muteBtn" title="Mute">
+        <svg id="volIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10v4h4l5 5V5L7 10H3z"/></svg>
+      </button>
+      <input type="range" id="volume" min="0" max="100" value="70" step="1">
+    </div>
+
+    <button class="playlist-toggle" id="playlistToggle">
+      <span>Playlist</span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <div class="playlist" id="playlistPanel">
+      <ul id="playlistList"></ul>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+  const tracks = [
+    { title:"Night Drive",    artist:"Lumen Fields", src:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", fallback:"https://raw.githubusercontent.com/rafaelreis-hotmart/Audio-Sample-files/master/sample.mp3", ta:"#6b4fe0", tb:"#4fd8e6", label:"ND" },
+    { title:"Neon Static",    artist:"Aurora Belt",  src:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3", fallback:"https://raw.githubusercontent.com/rafaelreis-hotmart/Audio-Sample-files/master/sample2.mp3", ta:"#ff5fa2", tb:"#8a6bff", label:"NS" },
+    { title:"Glass Horizon",  artist:"Kilo Vega",    src:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3", fallback:"https://raw.githubusercontent.com/rafaelreis-hotmart/Audio-Sample-files/master/sample.mp3", ta:"#4fd8e6", tb:"#ff9f6b", label:"GH" },
+    { title:"Afterglow",      artist:"Mono Coast",   src:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3", fallback:"https://raw.githubusercontent.com/rafaelreis-hotmart/Audio-Sample-files/master/sample2.mp3", ta:"#ffb347", tb:"#ff5fa2", label:"AG" },
+    { title:"Slow Bloom",     artist:"Echo Ridge",   src:"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3", fallback:"https://raw.githubusercontent.com/rafaelreis-hotmart/Audio-Sample-files/master/sample.mp3", ta:"#8a6bff", tb:"#4fd8e6", label:"SB" },
+  ];
+
+  const audio = document.getElementById('audio');
+  const playBtn = document.getElementById('playBtn');
+  const playIcon = document.getElementById('playIcon');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const repeatBtn = document.getElementById('repeatBtn');
+  const seek = document.getElementById('seek');
+  const curTime = document.getElementById('curTime');
+  const durTime = document.getElementById('durTime');
+  const volume = document.getElementById('volume');
+  const muteBtn = document.getElementById('muteBtn');
+  const volIcon = document.getElementById('volIcon');
+  const trackTitle = document.getElementById('trackTitle');
+  const trackArtist = document.getElementById('trackArtist');
+  const statusEl = document.getElementById('status');
+  const disc = document.getElementById('disc');
+  const discLabel = document.getElementById('discLabel');
+  const viz = document.getElementById('viz');
+  const playlistToggle = document.getElementById('playlistToggle');
+  const playlistPanel = document.getElementById('playlistPanel');
+  const playlistList = document.getElementById('playlistList');
+
+  let currentIndex = 0;
+  let isPlaying = false;
+  let isShuffle = false;
+  let repeatMode = 'off'; // off -> all -> one -> off
+  let isSeeking = false;
+
+  const ICON_PLAY = `<path d="M8 5v14l11-7z"/>`;
+  const ICON_PAUSE = `<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>`;
+  const ICON_VOL = `<path d="M3 10v4h4l5 5V5L7 10H3z"/>`;
+  const ICON_MUTE = `<path d="M3 10v4h4l5 5V5L7 10H3z"/><line x1="16" y1="9" x2="21" y2="14" stroke="currentColor" stroke-width="2"/><line x1="21" y1="9" x2="16" y2="14" stroke="currentColor" stroke-width="2"/>`;
+
+  // ---------- Visualizer bars (simulated, always works regardless of audio source/CORS) ----------
+  const BAR_COUNT = 40;
+  const bars = [];
+  for(let i=0; i<BAR_COUNT; i++){
+    const angle = (i / BAR_COUNT) * 360;
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.transform = `rotate(${angle}deg) translateY(-95px)`;
+    viz.appendChild(bar);
+    bars.push(bar);
+  }
+  let vizRAF = null;
+  function animateViz(){
+    bars.forEach((bar, i)=>{
+      const t = Date.now() / 260 + i * 0.35;
+      const h = isPlaying ? 10 + Math.abs(Math.sin(t)) * 26 + Math.random()*6 : 6;
+      bar.style.height = h + 'px';
+    });
+    vizRAF = requestAnimationFrame(animateViz);
+  }
+  animateViz();
+
+  // ---------- Helpers ----------
+  function formatTime(sec){
+    if(!isFinite(sec) || sec == null) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function loadTrack(index, autoplay){
+    currentIndex = (index + tracks.length) % tracks.length;
+    const t = tracks[currentIndex];
+    audio.dataset.usingFallback = "false";
+    audio.src = t.src;
+    trackTitle.textContent = t.title;
+    trackArtist.textContent = t.artist;
+    statusEl.textContent = "";
+    discLabel.textContent = t.label;
+    disc.style.setProperty('--track-a', t.ta);
+    disc.style.setProperty('--track-b', t.tb);
+    seek.value = 0;
+    seek.style.setProperty('--fill', '0%');
+    curTime.textContent = "0:00";
+    durTime.textContent = "0:00";
+    renderPlaylist();
+    if(autoplay){ audio.play().catch(()=>{}); }
+  }
+
+  function setPlaying(playing){
+    isPlaying = playing;
+    disc.classList.toggle('spinning', playing);
+    playIcon.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+  }
+
+  function togglePlay(){
+    if(audio.paused){
+      audio.play().catch(()=>{
+        statusEl.textContent = "Tap play again — audio still loading";
+      });
+    } else {
+      audio.pause();
+    }
+  }
+
+  function playNext(userTriggered){
+    if(isShuffle){
+      let next;
+      do { next = Math.floor(Math.random() * tracks.length); } while(tracks.length > 1 && next === currentIndex);
+      loadTrack(next, true);
+    } else {
+      if(currentIndex === tracks.length - 1 && !userTriggered && repeatMode === 'off'){
+        loadTrack(0, false);
+        setPlaying(false);
+        return;
+      }
+      loadTrack(currentIndex + 1, true);
+    }
+  }
+
+  function playPrev(){
+    loadTrack(currentIndex - 1, true);
+  }
+
+  // ---------- Events ----------
+  playBtn.addEventListener('click', togglePlay);
+  nextBtn.addEventListener('click', ()=> playNext(true));
+  prevBtn.addEventListener('click', playPrev);
+
+  audio.addEventListener('play', ()=> setPlaying(true));
+  audio.addEventListener('pause', ()=> setPlaying(false));
+
+  audio.addEventListener('loadedmetadata', ()=>{
+    durTime.textContent = formatTime(audio.duration);
+    seek.max = audio.duration || 100;
+  });
+
+  audio.addEventListener('timeupdate', ()=>{
+    if(isSeeking) return;
+    curTime.textContent = formatTime(audio.currentTime);
+    const pct = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+    seek.value = audio.currentTime;
+    seek.style.setProperty('--fill', pct + '%');
+  });
+
+  audio.addEventListener('ended', ()=>{
+    if(repeatMode === 'one'){
+      audio.currentTime = 0;
+      audio.play();
+    } else {
+      playNext(false);
+    }
+  });
+
+  audio.addEventListener('waiting', ()=>{
+    statusEl.textContent = "Buffering…";
+  });
+  audio.addEventListener('canplay', ()=>{
+    if(statusEl.textContent === "Buffering…") statusEl.textContent = "";
+  });
+
+  audio.addEventListener('error', ()=>{
+    const t = tracks[currentIndex];
+    if(audio.dataset.usingFallback !== "true"){
+      audio.dataset.usingFallback = "true";
+      statusEl.textContent = "Primary source slow — switching…";
+      audio.src = t.fallback;
+      audio.load();
+      if(isPlaying) audio.play().catch(()=>{});
+    } else {
+      statusEl.textContent = "Couldn't load audio — check your internet connection";
+      setPlaying(false);
+    }
+  });
+
+  seek.addEventListener('input', ()=>{
+    isSeeking = true;
+    const pct = audio.duration ? (seek.value / audio.duration) * 100 : 0;
+    seek.style.setProperty('--fill', pct + '%');
+    curTime.textContent = formatTime(seek.value);
+  });
+  seek.addEventListener('change', ()=>{
+    audio.currentTime = seek.value;
+    isSeeking = false;
+  });
+
+  volume.addEventListener('input', ()=>{
+    audio.volume = volume.value / 100;
+    volume.style.setProperty('--fill', volume.value + '%');
+    volIcon.innerHTML = audio.volume === 0 ? ICON_MUTE : ICON_VOL;
+  });
+  audio.volume = 0.7;
+
+  muteBtn.addEventListener('click', ()=>{
+    audio.muted = !audio.muted;
+    volIcon.innerHTML = audio.muted ? ICON_MUTE : ICON_VOL;
+  });
+
+  shuffleBtn.addEventListener('click', ()=>{
+    isShuffle = !isShuffle;
+    shuffleBtn.classList.toggle('active', isShuffle);
+  });
+
+  repeatBtn.addEventListener('click', ()=>{
+    repeatMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
+    repeatBtn.classList.toggle('active', repeatMode !== 'off');
+    repeatBtn.title = repeatMode === 'one' ? 'Repeat One' : repeatMode === 'all' ? 'Repeat All' : 'Repeat';
+  });
+
+  playlistToggle.addEventListener('click', ()=>{
+    playlistPanel.classList.toggle('open');
+    playlistToggle.classList.toggle('open');
+  });
+
+  function renderPlaylist(){
+    playlistList.innerHTML = '';
+    tracks.forEach((t, i)=>{
+      const li = document.createElement('li');
+      li.className = i === currentIndex ? 'active' : '';
+      li.style.setProperty('--ta', t.ta);
+      li.style.setProperty('--tb', t.tb);
+      li.innerHTML = `
+        <div class="mini-disc"></div>
+        <div class="meta">
+          <div class="t">${t.title}</div>
+          <div class="a">${t.artist}</div>
+        </div>
+        <div class="eq"><span style="animation-delay:0s"></span><span style="animation-delay:.15s"></span><span style="animation-delay:.3s"></span></div>
+      `;
+      li.addEventListener('click', ()=> loadTrack(i, true));
+      playlistList.appendChild(li);
+    });
+  }
+
+  // ---------- Init ----------
+  volume.style.setProperty('--fill', '70%');
+  loadTrack(0, false);
+</script>
+
+</body>
+</html>
